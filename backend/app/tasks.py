@@ -70,7 +70,7 @@ def process_job(self, job_id):
         db.commit()
 
         if job.source_type == "url":
-            source_abs = download_video(job.source_url, workdir, job_id)
+            source_abs = download_video(job.source_url, workdir)
             job.source_path = relpath(source_abs)
         else:
             if not job.source_path:
@@ -131,6 +131,7 @@ def process_job(self, job_id):
             candidates=candidates,
             count=int(params.get("clips_count", 5)),
             use_llm=bool(params.get("use_llm", True)),
+            genre=params.get("genre", "auto"),   
         )
 
         if should_pause(job_id):

@@ -186,13 +186,56 @@ input[type="file"] {
   border-radius: 999px;
   background: var(--panel-2);
   overflow: hidden;
+  position: relative;
 }
 
 .progress-bar {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--accent),
+    var(--accent-2),
+    #a78bfa,
+    var(--accent-2),
+    var(--accent)
+  );
+  background-size: 300% 100%;
+  animation: shimmer 3s linear infinite;
   transition: width 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255,255,255,0.35) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shine 2.2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+@keyframes shine {
+  0%   { background-position: -100% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Когда задача на паузе — бар замирает и тускнеет */
+.progress.paused .progress-bar {
+  animation-play-state: paused;
+  filter: grayscale(0.6);
 }
 
 .time-remaining {
@@ -385,4 +428,315 @@ input[type="file"] {
 
 .modal[hidden] {
   display: none !important;
+}
+
+.modal[hidden] { display: none !important; }
+
+.section { margin-top: 24px; }
+.section-title { font-size: 20px; margin-bottom: 16px; color: var(--text); }
+
+.genre-grid, .length-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.genre-card, .length-card {
+  padding: 20px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.genre-card:hover, .length-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.genre-card.active, .length-card.active {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, rgba(124,92,255,0.12), rgba(0,212,255,0.06));
+}
+.genre-card.active::after, .length-card.active::after {
+  content: "✓";
+  position: absolute; top: 12px; right: 12px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: white;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: bold;
+}
+
+.genre-icon { font-size: 32px; margin-bottom: 12px; }
+.genre-name, .length-name { font-weight: 600; font-size: 16px; margin-bottom: 8px; color: var(--text); }
+.genre-desc, .length-desc { font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+.length-visual { display: flex; gap: 6px; margin-bottom: 16px; height: 40px; align-items: flex-end; }
+.length-bar { height: 100%; background: linear-gradient(180deg, var(--accent), var(--accent-2)); border-radius: 6px; }
+.length-bar.short { background: linear-gradient(180deg, #ff6b6b, #ffa500); }
+.length-bar.medium { background: linear-gradient(180deg, #4ecdc4, #44a08d); }
+.length-bar.long { background: linear-gradient(180deg, #a8e6cf, #88d8b0); }
+
+/* ===== Layout с боковым меню ===== */
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 240px;
+  background: #0a0a10;
+  border-right: 1px solid var(--border);
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 50;
+}
+
+.sidebar-header {
+  margin-bottom: 32px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  font-size: 22px;
+  margin: 0 0 4px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.logo-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sidebar-nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+  text-align: left;
+  transition: all 0.2s;
+}
+
+.nav-item:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.nav-item.active {
+  background: linear-gradient(135deg, rgba(124,92,255,0.2), rgba(0,212,255,0.1));
+  color: var(--text);
+}
+
+.nav-icon {
+  font-size: 18px;
+}
+
+.sidebar-footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.version {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.main {
+  flex: 1;
+  margin-left: 240px;
+  padding: 32px 40px;
+  max-width: 1200px;
+}
+
+.page {
+  display: none;
+}
+
+.page.active {
+  display: block;
+}
+
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-header h1 {
+  margin: 0 0 8px;
+  font-size: 32px;
+}
+
+.page-sub {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ===== Поле названия сета ===== */
+.title-input {
+  display: block;
+  margin-bottom: 20px;
+}
+
+.title-input input {
+  font-size: 16px;
+  padding: 14px;
+}
+
+/* ===== Сеты (карточки на странице "Мои сеты") ===== */
+.sets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.set-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.set-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.set-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.set-card-title {
+  font-weight: 600;
+  font-size: 16px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-card-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.set-card-status {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.set-card-status.done { background: rgba(61,220,151,0.15); color: var(--success); }
+.set-card-status.error { background: rgba(255,92,122,0.15); color: var(--danger); }
+.set-card-status.paused { background: rgba(255,165,0,0.15); color: #ffa500; }
+.set-card-status.processing { background: rgba(124,92,255,0.15); color: var(--accent); }
+
+/* ===== Раскрытый сет ===== */
+.set-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.back-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.back-btn:hover {
+  text-decoration: underline;
+}
+
+.set-header h2 {
+  margin: 0 0 4px;
+  font-size: 24px;
+}
+
+/* ===== Кнопки действий в карточке сета ===== */
+.set-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.set-card-actions button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: none;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.set-card-actions button:hover {
+  background: var(--accent);
+}
+
+/* ===== Список для настроек ===== */
+.muted-list {
+  color: var(--muted);
+  line-height: 1.8;
+}
+
+.muted-list li {
+  margin-left: 20px;
+}
+
+/* ===== Адаптив ===== */
+@media (max-width: 900px) {
+  .sidebar {
+    width: 70px;
+    padding: 16px 8px;
+  }
+  .sidebar-header, .sidebar-footer, .nav-label {
+    display: none;
+  }
+  .nav-item {
+    justify-content: center;
+    padding: 12px;
+  }
+  .nav-icon {
+    font-size: 22px;
+  }
+  .main {
+    margin-left: 70px;
+    padding: 20px;
+  }
 }

@@ -11,3 +11,4 @@ storage/
 node_modules/
 *.log
 cookies.txt
+!backend/app/services/selector.py

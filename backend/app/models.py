@@ -30,6 +30,7 @@ class Job(Base):
         default=lambda: str(uuid.uuid4()),
     )
 
+    title = Column(String(200), nullable=True)
     source_type = Column(String(20), nullable=False)  # url | upload
     source_url = Column(Text, nullable=True)
     source_path = Column(String(500), nullable=True)

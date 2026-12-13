@@ -29,7 +29,8 @@ def create_job(payload: JobCreate, db: Session = Depends(get_db)):
     job = Job(
         source_type="url",
         source_url=payload.url,
-        params=payload.model_dump(),
+        title=payload.title or None,
+        params=payload.model_dump(exclude={"url", "title"}),
         status="queued",
         progress=0,
     )
@@ -46,10 +47,12 @@ def create_job(payload: JobCreate, db: Session = Depends(get_db)):
 @router.post("/jobs/upload", response_model=JobRead)
 def upload_job(
     file: UploadFile = File(...),
+    title: str = Form(""),
     clips_count: int = Form(5),
     min_duration: float = Form(8),
     max_duration: float = Form(35),
     aspect: str = Form("9:16"),
+    genre: str = Form("auto"),
     subtitles: bool = Form(False),
     use_llm: bool = Form(True),
     detect_scenes: bool = Form(True),
@@ -72,6 +75,7 @@ def upload_job(
         "min_duration": min_duration,
         "max_duration": max_duration,
         "aspect": aspect,
+        "genre": genre,
         "subtitles": subtitles,
         "use_llm": use_llm,
         "detect_scenes": detect_scenes,
@@ -82,6 +86,7 @@ def upload_job(
         id=job_id,
         source_type="upload",
         source_path=relpath(source_path),
+        title=title or None,
         params=params,
         status="queued",
         progress=0,
@@ -211,6 +216,26 @@ def resume_job(job_id: str, db: Session = Depends(get_db)):
 
     process_job.delay(job.id)
     return {"ok": True, "message": "Задача возобновлена"}
+
+
+@router.post("/jobs/{job_id}/retry")
+def retry_job(job_id: str, db: Session = Depends(get_db)):
+    job = db.get(Job, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.status != "error":
+        raise HTTPException(status_code=400, detail="Можно перезапустить только задачу с ошибкой")
+
+    job.status = "queued"
+    job.progress = 0
+    job.error = None
+    job.paused = False
+    job.started_at = None              # ← добавить
+    job.estimated_duration = None      # ← добавить
+    db.commit()
+
+    process_job.delay(job.id)
+    return {"ok": True, "message": "Задача перезапущена"}
 
 
 @router.post("/jobs/{job_id}/cancel")

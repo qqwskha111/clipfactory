@@ -7,153 +7,200 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="page">
-    <header class="hero">
-      <div>
-        <h1>ClipFactory</h1>
-        <p>
-          Вставь ссылку на видео или загрузи файл.
-          Сервис сам найдёт интересные моменты и сделает клипы.
-        </p>
+  <div class="app">
+    <!-- Боковое меню -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2 class="logo">ClipFactory</h2>
+        <p class="logo-sub">AI Video Clipper</p>
       </div>
-
-      <div class="badge">
-        Local AI Video Clipper
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-page="create">
+          <span class="nav-icon">✨</span>
+          <span class="nav-label">Создать</span>
+        </button>
+        <button class="nav-item" data-page="sets">
+          <span class="nav-icon">📁</span>
+          <span class="nav-label">Мои сеты</span>
+        </button>
+        <button class="nav-item" data-page="settings">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">Настройки</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="version">v1.0 · Local</p>
       </div>
-    </header>
+    </aside>
 
-    <main>
-      <section class="panel">
-        <div class="tabs">
-          <button type="button" class="tab active" data-mode="url">
-            Ссылка
-          </button>
-          <button type="button" class="tab" data-mode="upload">
-            Загрузить файл
-          </button>
+    <!-- Основной контент -->
+    <main class="main">
+      <!-- Страница: Создать -->
+      <section class="page active" id="page-create">
+        <div class="page-header">
+          <h1>Новый сет нарезок</h1>
+          <p class="page-sub">Вставь ссылку или загрузи файл — сервис найдёт интересные моменты</p>
         </div>
 
-        <form id="job-form">
-          <div id="url-field">
-            <label>
-              Ссылка на видео
-              <input
-                type="text"
-                name="url"
-                placeholder="https://www.youtube.com/watch?v=..."
-              />
-            </label>
+        <div class="panel">
+          <div class="tabs">
+            <button type="button" class="tab active" data-mode="url">🔗 Ссылка</button>
+            <button type="button" class="tab" data-mode="upload">📤 Загрузить файл</button>
           </div>
 
-          <div id="upload-field" hidden>
-            <label>
-              Видеофайл
-              <input
-                type="file"
-                name="file"
-                accept="video/*"
-              />
-            </label>
-          </div>
-
-          <div class="grid">
-            <label>
-              Количество клипов
-              <input
-                type="number"
-                name="clips_count"
-                min="1"
-                max="50"
-                value="5"
-              />
+          <form id="job-form">
+            <label class="title-input">
+              Название сета (необязательно)
+              <input type="text" name="title" placeholder="Например: Плюшки МэдКид, выпуск 5" />
             </label>
 
-            <label>
-              Мин. длина, сек
-              <input
-                type="number"
-                name="min_duration"
-                min="2"
-                max="120"
-                value="8"
-              />
-            </label>
+            <div id="url-field">
+              <label>Ссылка на видео
+                <input type="text" name="url" placeholder="https://www.youtube.com/watch?v=..." />
+              </label>
+            </div>
 
-            <label>
-              Макс. длина, сек
-              <input
-                type="number"
-                name="max_duration"
-                min="5"
-                max="300"
-                value="35"
-              />
-            </label>
+            <div id="upload-field" hidden>
+              <label>Видеофайл
+                <input type="file" name="file" accept="video/*" />
+              </label>
+            </div>
 
-            <label>
-              Формат
-              <select name="aspect">
-                <option value="9:16" selected>9:16 вертикально</option>
-                <option value="16:9">16:9 горизонтально</option>
-                <option value="1:1">1:1 квадрат</option>
-              </select>
-            </label>
+            <div class="grid">
+              <label>Количество клипов
+                <input type="number" name="clips_count" min="1" max="50" value="5" />
+              </label>
+              <label>Формат
+                <select name="aspect">
+                  <option value="9:16" selected>9:16 вертикально</option>
+                  <option value="16:9">16:9 горизонтально</option>
+                  <option value="1:1">1:1 квадрат</option>
+                </select>
+              </label>
+              <label>Язык
+                <input type="text" name="language" placeholder="auto, ru, en..." />
+              </label>
+            </div>
 
-            <label>
-              Язык
-              <input
-                type="text"
-                name="language"
-                placeholder="auto, ru, en..."
-              />
-            </label>
-          </div>
+            <div class="section">
+              <h3 class="section-title">Что за видео?</h3>
+              <div class="genre-grid">
+                <div class="genre-card active" data-genre="auto">
+                  <div class="genre-icon">✨</div>
+                  <div class="genre-name">Пусть решит нейросеть</div>
+                  <div class="genre-desc">Сама поймёт жанр и найдёт лучшее</div>
+                </div>
+                <div class="genre-card" data-genre="podcast">
+                  <div class="genre-icon">🎙️</div>
+                  <div class="genre-name">Подкаст, интервью</div>
+                  <div class="genre-desc">Сильные мнения, неожиданные ответы, эмоции</div>
+                </div>
+                <div class="genre-card" data-genre="lecture">
+                  <div class="genre-icon">🎓</div>
+                  <div class="genre-name">Лекция, обучение</div>
+                  <div class="genre-desc">Законченная полезная мысль в каждом клипе</div>
+                </div>
+                <div class="genre-card" data-genre="vlog">
+                  <div class="genre-icon">🎬</div>
+                  <div class="genre-name">Влог, шоу, стрим</div>
+                  <div class="genre-desc">Реакции, смешные и яркие сцены</div>
+                </div>
+                <div class="genre-card" data-genre="sport">
+                  <div class="genre-icon">⚽</div>
+                  <div class="genre-name">Спорт</div>
+                  <div class="genre-desc">Самые интересные моменты матча</div>
+                </div>
+              </div>
+              <input type="hidden" name="genre" value="auto" />
+            </div>
 
-          <div class="checks">
-            <label class="check">
-              <input type="checkbox" name="subtitles" checked />
-              Субтитры
-            </label>
+            <div class="section">
+              <h3 class="section-title">Длина клипа</h3>
+              <div class="length-grid">
+                <div class="length-card active" data-min="8" data-max="35">
+                  <div class="length-visual">
+                    <div class="length-bar" style="width:40%"></div>
+                    <div class="length-bar" style="width:60%"></div>
+                    <div class="length-bar" style="width:100%"></div>
+                  </div>
+                  <div class="length-name">По смыслу</div>
+                  <div class="length-desc">Клип заканчивается вместе с мыслью</div>
+                </div>
+                <div class="length-card" data-min="8" data-max="30">
+                  <div class="length-visual"><div class="length-bar short" style="width:30%"></div></div>
+                  <div class="length-name">До 30 с</div>
+                  <div class="length-desc">Максимум досмотров, быстрый темп</div>
+                </div>
+                <div class="length-card" data-min="30" data-max="60">
+                  <div class="length-visual"><div class="length-bar medium" style="width:60%"></div></div>
+                  <div class="length-name">30–60 с</div>
+                  <div class="length-desc">Золотая середина для Shorts и Reels</div>
+                </div>
+                <div class="length-card" data-min="60" data-max="90">
+                  <div class="length-visual"><div class="length-bar long" style="width:90%"></div></div>
+                  <div class="length-name">60–90 с</div>
+                  <div class="length-desc">Глубокие мысли целиком</div>
+                </div>
+              </div>
+              <input type="hidden" name="min_duration" value="8" />
+              <input type="hidden" name="max_duration" value="35" />
+            </div>
 
-            <label class="check">
-              <input type="checkbox" name="use_llm" checked />
-              Использовать LLM
-            </label>
+            <div class="checks">
+              <label class="check"><input type="checkbox" name="subtitles" checked /> Субтитры</label>
+              <label class="check"><input type="checkbox" name="use_llm" checked /> Использовать LLM</label>
+              <label class="check"><input type="checkbox" name="detect_scenes" checked /> Анализ сцен</label>
+            </div>
 
-            <label class="check">
-              <input type="checkbox" name="detect_scenes" checked />
-              Анализ сцен
-            </label>
-          </div>
+            <button type="submit" class="primary">Сделать клипы</button>
+          </form>
 
-          <button type="submit" class="primary">
-            Сделать клипы
-          </button>
-        </form>
-
-        <div id="status" class="status"></div>
-
-        <div class="progress" hidden id="progress-wrap">
-          <div class="progress-bar" id="progress-bar"></div>
+          <div id="status" class="status"></div>
+          <div class="progress" hidden id="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+          <div id="time-remaining" class="time-remaining"></div>
         </div>
 
-        <div id="time-remaining" class="time-remaining"></div>
+        <!-- Раскрытый сет (показывается при клике в "Мои сеты") -->
+        <div id="expanded-set" class="panel" hidden>
+          <div class="set-header">
+            <div>
+              <button class="back-btn" id="back-to-sets">← Назад к сетам</button>
+              <h2 id="set-title">Название сета</h2>
+              <p id="set-meta" class="muted"></p>
+            </div>
+            <a id="set-download" class="button" href="#" hidden>Скачать всё ZIP</a>
+          </div>
+          <div id="set-status" class="status"></div>
+          <div class="progress" hidden id="set-progress-wrap"><div class="progress-bar" id="set-progress-bar"></div></div>
+          <div id="set-time" class="time-remaining"></div>
+          <div id="set-clips" class="clips"></div>
+        </div>
       </section>
 
-      <section class="panel" id="result" hidden>
-        <div class="result-header">
-          <h2>Готовые клипы</h2>
-          <a id="download-zip" class="button" href="#" hidden>
-            Скачать всё ZIP
-          </a>
+      <!-- Страница: Мои сеты -->
+      <section class="page" id="page-sets">
+        <div class="page-header">
+          <h1>Мои сеты</h1>
+          <p class="page-sub">Все твои задачи по нарезке видео</p>
         </div>
-
-        <div id="clips" class="clips"></div>
+        <div id="sets-list" class="sets-list"></div>
       </section>
 
-      <section class="panel">
-        <h2>История задач</h2>
-        <div id="jobs" class="jobs"></div>
+      <!-- Страница: Настройки -->
+      <section class="page" id="page-settings">
+        <div class="page-header">
+          <h1>Настройки</h1>
+          <p class="page-sub">Скоро здесь будут настройки профиля и тарифа</p>
+        </div>
+        <div class="panel">
+          <p class="muted">Раздел в разработке. Здесь появятся:</p>
+          <ul class="muted-list">
+            <li>Профиль пользователя</li>
+            <li>Управление тарифом</li>
+            <li>Настройки API (Ollama, YouTube cookies)</li>
+            <li>Экспорт/импорт данных</li>
+          </ul>
+        </div>
       </section>
     </main>
   </div>
@@ -161,44 +208,34 @@
   <!-- Модалка перерендера -->
   <div id="rerender-modal" class="modal" hidden>
     <div class="modal-content">
-      <h3>Перерендер задачи</h3>
-      <p class="muted">Выбери параметры для перерендера. Исходник и транскрипт останутся теми же.</p>
-
-      <label class="check">
-        <input type="checkbox" id="rerender-subtitles" checked />
-        Субтитры
-      </label>
-
-      <label>
-        Формат
+      <h3>Перерендер сета</h3>
+      <p class="muted">Выбери параметры. Исходник и транскрипт останутся теми же.</p>
+      <label class="check"><input type="checkbox" id="rerender-subtitles" checked /> Субтитры</label>
+      <label>Формат
         <select id="rerender-aspect">
           <option value="9:16">9:16 вертикально</option>
           <option value="16:9">16:9 горизонтально</option>
           <option value="1:1">1:1 квадрат</option>
         </select>
       </label>
-
       <div class="modal-buttons">
         <button class="button secondary" id="rerender-cancel">Отмена</button>
         <button class="primary" id="rerender-confirm">Перерендерить</button>
       </div>
-
       <div id="rerender-status" class="status"></div>
     </div>
   </div>
 
-  <!-- Модалка управления задачей -->
+  <!-- Модалка управления -->
   <div id="control-modal" class="modal" hidden>
     <div class="modal-content">
-      <h3>Управление задачей</h3>
+      <h3>Управление сетом</h3>
       <p id="control-job-info" class="muted"></p>
-
       <div class="control-buttons">
         <button class="button secondary" id="control-pause">⏸ Пауза</button>
         <button class="button secondary" id="control-resume">▶ Возобновить</button>
         <button class="button danger" id="control-cancel">✕ Отменить</button>
       </div>
-
       <div id="control-status" class="status"></div>
       <button class="button secondary" id="control-close" style="margin-top:16px;width:100%">Закрыть</button>
     </div>
