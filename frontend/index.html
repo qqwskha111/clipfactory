@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClipFactory — AI нарезка видео</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div>
+        <h1>ClipFactory</h1>
+        <p>
+          Вставь ссылку на видео или загрузи файл.
+          Сервис сам найдёт интересные моменты и сделает клипы.
+        </p>
+      </div>
+
+      <div class="badge">
+        Local AI Video Clipper
+      </div>
+    </header>
+
+    <main>
+      <section class="panel">
+        <div class="tabs">
+          <button type="button" class="tab active" data-mode="url">
+            Ссылка
+          </button>
+          <button type="button" class="tab" data-mode="upload">
+            Загрузить файл
+          </button>
+        </div>
+
+        <form id="job-form">
+          <div id="url-field">
+            <label>
+              Ссылка на видео
+              <input
+                type="text"
+                name="url"
+                placeholder="https://www.youtube.com/watch?v=..."
+              />
+            </label>
+          </div>
+
+          <div id="upload-field" hidden>
+            <label>
+              Видеофайл
+              <input
+                type="file"
+                name="file"
+                accept="video/*"
+              />
+            </label>
+          </div>
+
+          <div class="grid">
+            <label>
+              Количество клипов
+              <input
+                type="number"
+                name="clips_count"
+                min="1"
+                max="50"
+                value="5"
+              />
+            </label>
+
+            <label>
+              Мин. длина, сек
+              <input
+                type="number"
+                name="min_duration"
+                min="2"
+                max="120"
+                value="8"
+              />
+            </label>
+
+            <label>
+              Макс. длина, сек
+              <input
+                type="number"
+                name="max_duration"
+                min="5"
+                max="300"
+                value="35"
+              />
+            </label>
+
+            <label>
+              Формат
+              <select name="aspect">
+                <option value="9:16" selected>9:16 вертикально</option>
+                <option value="16:9">16:9 горизонтально</option>
+                <option value="1:1">1:1 квадрат</option>
+              </select>
+            </label>
+
+            <label>
+              Язык
+              <input
+                type="text"
+                name="language"
+                placeholder="auto, ru, en..."
+              />
+            </label>
+          </div>
+
+          <div class="checks">
+            <label class="check">
+              <input type="checkbox" name="subtitles" checked />
+              Субтитры
+            </label>
+
+            <label class="check">
+              <input type="checkbox" name="use_llm" checked />
+              Использовать LLM
+            </label>
+
+            <label class="check">
+              <input type="checkbox" name="detect_scenes" checked />
+              Анализ сцен
+            </label>
+          </div>
+
+          <button type="submit" class="primary">
+            Сделать клипы
+          </button>
+        </form>
+
+        <div id="status" class="status"></div>
+
+        <div class="progress" hidden id="progress-wrap">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+
+        <div id="time-remaining" class="time-remaining"></div>
+      </section>
+
+      <section class="panel" id="result" hidden>
+        <div class="result-header">
+          <h2>Готовые клипы</h2>
+          <a id="download-zip" class="button" href="#" hidden>
+            Скачать всё ZIP
+          </a>
+        </div>
+
+        <div id="clips" class="clips"></div>
+      </section>
+
+      <section class="panel">
+        <h2>История задач</h2>
+        <div id="jobs" class="jobs"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модалка перерендера -->
+  <div id="rerender-modal" class="modal" hidden>
+    <div class="modal-content">
+      <h3>Перерендер задачи</h3>
+      <p class="muted">Выбери параметры для перерендера. Исходник и транскрипт останутся теми же.</p>
+
+      <label class="check">
+        <input type="checkbox" id="rerender-subtitles" checked />
+        Субтитры
+      </label>
+
+      <label>
+        Формат
+        <select id="rerender-aspect">
+          <option value="9:16">9:16 вертикально</option>
+          <option value="16:9">16:9 горизонтально</option>
+          <option value="1:1">1:1 квадрат</option>
+        </select>
+      </label>
+
+      <div class="modal-buttons">
+        <button class="button secondary" id="rerender-cancel">Отмена</button>
+        <button class="primary" id="rerender-confirm">Перерендерить</button>
+      </div>
+
+      <div id="rerender-status" class="status"></div>
+    </div>
+  </div>
+
+  <!-- Модалка управления задачей -->
+  <div id="control-modal" class="modal" hidden>
+    <div class="modal-content">
+      <h3>Управление задачей</h3>
+      <p id="control-job-info" class="muted"></p>
+
+      <div class="control-buttons">
+        <button class="button secondary" id="control-pause">⏸ Пауза</button>
+        <button class="button secondary" id="control-resume">▶ Возобновить</button>
+        <button class="button danger" id="control-cancel">✕ Отменить</button>
+      </div>
+
+      <div id="control-status" class="status"></div>
+      <button class="button secondary" id="control-close" style="margin-top:16px;width:100%">Закрыть</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
