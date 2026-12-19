@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipFactory · Мультики</title>
+<style>
+  :root{--bg:#0b0e1a;--panel:#151a2c;--panel2:#1d2438;--txt:#e8eaf6;--muted:#8b90ad;--acc:#7c6cff;--ok:#3ddc84;--err:#ff5a5a;--warn:#ffd23f}
+  *{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#1b2340,var(--bg));color:var(--txt)}
+  .wrap{max-width:860px;margin:0 auto;padding:24px 16px 80px}
+  a.back{color:var(--muted);text-decoration:none}a.back:hover{color:var(--txt)}
+  h1{margin:12px 0 4px}h1 span{color:var(--acc)}.sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--panel);border:1px solid #262b45;border-radius:16px;padding:16px;margin-bottom:16px}
+  label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px;margin-bottom:10px}
+  input,select,textarea{background:var(--panel2);border:1px solid #2c3252;color:var(--txt);border-radius:10px;padding:10px;font:inherit;width:100%}
+  textarea{resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{background:var(--acc);border:0;color:#fff;padding:10px 16px;border-radius:10px;cursor:pointer;font:inherit}
+  button:hover{filter:brightness(1.12)}button.danger{background:var(--err)}button.sm{padding:5px 10px;font-size:12px}
+  .muted{color:var(--muted);font-size:12px}
+  .badge{background:var(--panel2);border:1px solid #2c3252;border-radius:999px;padding:2px 10px;font-size:11px}
+  .st-done{background:#123b2a;border-color:var(--ok);color:var(--ok)}
+  .st-error{background:#3b1216;border-color:var(--err);color:var(--err)}
+  .st-paused{background:#3b2f12;border-color:var(--warn);color:var(--warn)}
+  details.proj{background:var(--panel);border:1px solid #262b45;border-radius:16px;padding:14px 16px;margin-bottom:12px}
+  details.proj summary{cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none}
+  details.proj summary::-webkit-details-marker{display:none}
+  details.proj summary::before{content:"▸";color:var(--muted)}details.proj[open] summary::before{content:"▾"}
+  details.proj summary .danger{margin-left:auto}
+  .ep{display:flex;gap:10px;align-items:center;background:var(--panel2);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
+  .ep .badge{margin-left:auto}
+  .modal{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;z-index:50}
+  .modal-box{position:relative;background:var(--panel);border-radius:14px;padding:12px;max-width:min(420px,92vw)}
+  .modal-box video{width:100%;border-radius:10px;display:block}
+  .modal-x{position:absolute;right:-10px;top:-10px;background:var(--err);border-radius:999px;width:30px;height:30px;padding:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">← назад в ClipFactory</a>
+  <h1>🎭 <span>Мультики</span></h1>
+  <p class="sub">Сериалы и одиночные ролики по промту: сценарий пишет LLM, рисует и озвучивает генератор.</p>
+
+  <div class="card">
+    <h3>Новый проект (сериал)</h3>
+    <label>Название<input id="cp-title" placeholder="Зомби апокалипсис"></label>
+    <label>Описание мира / сезона<textarea id="cp-prompt" rows="3"></textarea></label>
+    <label>Формат<select id="cp-format">
+      <option value="serial">Сериал</option><option value="what_if">Что если?</option><option value="sketch">Скетч</option>
+    </select></label>
+    <button onclick="createProject()">Создать проект</button>
+  </div>
+
+  <div id="cp-list"></div>
+
+  <div class="card">
+    <h3>Одиночный ролик по промту</h3>
+    <label>Промт<textarea id="one-prompt" rows="3" placeholder="что если сон стал подпиской…"></textarea></label>
+    <div class="row">
+      <label style="flex:1">Формат<select id="one-format"><option value="what_if">Что если?</option><option value="sketch">Скетч</option></select></label>
+      <label style="flex:0;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="one-hd" style="width:auto"> HD</label>
+    </div>
+    <button onclick="oneOff()">Сгенерировать</button>
+  </div>
+</div>
+
+<div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()">
+  <div class="modal-box"><button class="modal-x" onclick="closeModal()">✕</button><div id="modal-body"></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const api=async(p,o)=>{const r=await fetch("/api"+p,o);if(!r.ok){let m=r.status;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r.json()};
+const STATUS={queued:"в очереди",scripting:"сценарий",rendering:"рендер",done:"готово",error:"ошибка",paused:"пауза",cancelled:"отменена"};
+
+async function loadProjects(){
+  const ps=await api("/cartoon/projects");
+  $("cp-list").innerHTML=ps.map(p=>`
+   <details class="proj" ${p.episode_count?"open":""}>
+     <summary><b>${p.title}</b><span class="badge">${p.format}</span><span class="muted">серий: ${p.episode_count}</span>
+       <button class="danger sm" onclick="event.preventDefault();delProject('${p.id}')">✕</button></summary>
+     ${p.episodes.map(e=>`<div class="ep"><span>№${e.index} · ${e.title||""}</span>
+        <span class="badge st-${e.status}">${STATUS[e.status]||e.status} ${e.progress||0}%</span>
+        ${e.url?`<button class="sm" onclick="play('${e.url}')">▶</button>`:""}</div>`).join("")||'<p class="muted">Серий пока нет.</p>'}
+     <div class="row"><input id="ep-${p.id}" placeholder="Промт новой серии…"><button onclick="addEpisode('${p.id}')">+ Серия</button></div>
+   </details>`).join("");
+}
+async function createProject(){
+  try{await api("/cartoon/projects",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({title:$("cp-title").value,prompt:$("cp-prompt").value,format:$("cp-format").value})});
+    $("cp-title").value="";$("cp-prompt").value="";loadProjects();}catch(e){alert(e.message)}
+}
+async function addEpisode(pid){
+  try{await api(`/cartoon/projects/${pid}/episodes`,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({prompt:$("ep-"+pid).value})});loadProjects();}catch(e){alert(e.message)}
+}
+async function delProject(id){if(!confirm("Удалить проект со всеми сериями?"))return;await api("/cartoon/projects/"+id,{method:"DELETE"});loadProjects();}
+async function oneOff(){
+  try{await api("/cartoon",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({prompt:$("one-prompt").value,format:$("one-format").value,hd:$("one-hd").checked})});
+    alert("Задача создана. Статус — в разделе «Задачи».");}catch(e){alert(e.message)}
+}
+function play(url){$("modal-body").innerHTML=`<video controls autoplay src="${url}"></video>`;$("modal").hidden=false;}
+function closeModal(){$("modal").hidden=true;$("modal-body").innerHTML="";}
+loadProjects();setInterval(loadProjects,3000);
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import logging
 import traceback
 from datetime import datetime
 from pathlib import Path
+from .services.cartoon.schema import Script
 
 from .celery_app import celery
 from .config import settings
@@ -245,6 +246,113 @@ def rerender_clips(job_id, subtitles=True, aspect=None):
         job = db.get(Job, job_id)
         if job:
             job.status = "done"
+            db.commit()
+    finally:
+        db.close()
+
+from .services.cartoon.renderer import render_cartoon
+from .services.cartoon import llm as cartoon_llm
+from .models import CartoonProject
+
+@celery.task(bind=True, name="backend.app.tasks.process_cartoon")
+def process_cartoon(self, job_id):
+    db = SessionLocal()
+    try:
+        job = db.get(Job, job_id)
+        if not job:
+            return
+
+        # Если задача не мультик — выходим, пусть её обрабатывает process_job
+        if job.source_type != "prompt":
+            job.status = "error"
+            job.error = "process_cartoon вызван для задачи без промта"
+            db.commit()
+            return
+
+        params = job.params or {}
+        workdir = job_dir(job_id)
+
+        # Очистка старых артефактов рендера при повторе
+        for stale in ("cartoon.mp4", "thumb.png", "voice.wav"):
+            p = workdir / stale
+            if p.exists():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+        if params.get("script"):
+            try:
+                Script.model_validate(params["script"])
+            except Exception:
+                params["script"] = None
+
+        if not params.get("script"):
+            set_status(db, job, "scripting", 5)
+            params["script"] = cartoon_llm.generate(
+                params["prompt"],
+                format=params.get("format", "what_if"),
+                bible=params.get("bible"),
+                history=params.get("history"),
+                episode=job.episode_index,
+            ).model_dump()
+            job.params = params
+            db.commit()
+
+        set_status(db, job, "rendering", 15)
+        job.started_at = datetime.utcnow()
+        db.commit()
+
+        out, thumb, dur = render_cartoon(
+            params["script"],
+            workdir,
+            progress=lambda p: set_status(db, job, "rendering", 15 + int(p * 80)),
+            should_pause=lambda: should_pause(job_id),
+            size=(1080, 1920) if params.get("hd") else (540, 960),
+            voice=params.get("voice"),
+        )
+
+        # Удаляем старые клипы задачи перед добавлением нового
+        db.query(Clip).filter(Clip.job_id == job.id).delete()
+        db.commit()
+
+        db.add(
+            Clip(
+                job_id=job.id,
+                index=0,
+                start=0,
+                end=dur,
+                duration=dur,
+                title=job.title,
+                file_path=relpath(out),
+                thumbnail_path=relpath(thumb),
+            )
+        )
+        set_status(db, job, "done", 100)
+
+        if job.project_id:
+            proj = db.get(CartoonProject, job.project_id)
+            if proj:
+                hist = list(proj.history or [])
+                # При повторе не дублируем запись в истории
+                hist = [h for h in hist if h.get("episode") != job.episode_index]
+                hist.append(
+                    {
+                        "episode": job.episode_index,
+                        "title": job.title,
+                        "summary": (params["script"].get("summary") or "")[:240],
+                    }
+                )
+                proj.history = hist
+                db.commit()
+
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Cartoon %s failed", job_id)
+        job = db.get(Job, job_id)
+        if job:
+            job.status = "error"
+            job.error = f"{type(exc).__name__}: {exc}"[:500]
             db.commit()
     finally:
         db.close()

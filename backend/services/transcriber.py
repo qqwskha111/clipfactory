@@ -1,84 +1,65 @@
-import subprocess
+import logging
 from pathlib import Path
 
 from faster_whisper import WhisperModel
 
 from ..config import settings
 
-_model = None
+logger = logging.getLogger(__name__)
 
 
-def get_model():
-    global _model
+def _pick_model(video_path, requested):
+    """Адаптивный выбор модели по длительности, чтобы не убивать RAM на длинных видео."""
+    if requested and requested != "auto":
+        return requested
 
-    if _model is None:
-        _model = WhisperModel(
-            settings.whisper_model,
-            device=settings.whisper_device,
-            compute_type=settings.whisper_compute_type,
-        )
+    try:
+        from ..utils.ffmpeg import get_duration
+        duration = get_duration(video_path)
+    except Exception:
+        duration = 0
 
-    return _model
+    if duration > 3600:        # больше часа — только tiny, иначе OOM
+        return "tiny"
+    if duration > 1800:        # 30-60 мин — base
+        return "base"
+    return "small"             # короткое — нормальное качество
 
 
-def transcribe_video(
-    video_path: Path,
-    workdir: Path,
-    language: str | None = None,
-    word_timestamps: bool = False,
-):
-    audio_path = workdir / "audio.wav"
+def transcribe_video(video_path, workdir, language=None, word_timestamps=False):
+    video_path = Path(video_path)
 
-    cmd = [
-        "ffmpeg",
-        "-y",
-        "-i",
-        str(video_path),
-        "-vn",
-        "-ac",
-        "1",
-        "-ar",
-        "16000",
-        "-f",
-        "wav",
-        str(audio_path),
-    ]
+    requested = getattr(settings, "whisper_model", "auto") or "auto"
+    model_size = _pick_model(video_path, requested)
+    logger.info("Whisper model selected: %s", model_size)
 
-    subprocess.run(
-        cmd,
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    device = getattr(settings, "whisper_device", "auto") or "auto"
+    compute_type = getattr(settings, "whisper_compute_type", "auto") or "auto"
 
-    model = get_model()
+    model = WhisperModel(model_size, device=device, compute_type=compute_type)
 
     segments, info = model.transcribe(
-        str(audio_path),
-        language=language,
+        str(video_path),
+        language=language or None,
         vad_filter=True,
-        word_timestamps=word_timestamps,
+        word_timestamps=bool(word_timestamps),
     )
 
-    result = []
-
-    for segment in segments:
+    out_segments = []
+    for seg in segments:
         item = {
-            "start": float(segment.start),
-            "end": float(segment.end),
-            "text": segment.text.strip(),
+            "start": float(seg.start),
+            "end": float(seg.end),
+            "text": (seg.text or "").strip(),
         }
-
-        if word_timestamps and segment.words:
+        if word_timestamps and getattr(seg, "words", None):
             item["words"] = [
-                {
-                    "start": float(word.start),
-                    "end": float(word.end),
-                    "word": word.word,
-                }
-                for word in segment.words
+                {"start": float(w.start), "end": float(w.end), "word": w.word}
+                for w in seg.words
             ]
+        out_segments.append(item)
 
-        result.append(item)
+    logger.info("Transcription complete: %d segments, language=%s", len(out_segments), info.language)
 
-    return result
+    # Возвращаем список сегментов (как ожидает analyzer.py)
+    return out_segments

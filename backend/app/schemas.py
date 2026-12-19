@@ -1,26 +1,18 @@
 from datetime import datetime
-from typing import Optional, Literal
-
-from pydantic import BaseModel, Field, ConfigDict
-
-
-Aspect = Literal["9:16", "16:9", "1:1"]
-Genre = Literal["auto", "podcast", "lecture", "vlog", "sport"]
-
+from pydantic import BaseModel, Field
 
 class JobCreate(BaseModel):
     url: str
-    title: Optional[str] = None
-    clips_count: int = Field(default=5, ge=1, le=50)
-    min_duration: float = Field(default=8, ge=2, le=120)
-    max_duration: float = Field(default=35, ge=5, le=300)
+    title: str | None = None
+    clips_count: int = 5
+    min_duration: float = 8
+    max_duration: float = 35
     aspect: str = "9:16"
     genre: str = "auto"
     subtitles: bool = False
     use_llm: bool = True
     detect_scenes: bool = True
-    language: Optional[str] = None
-
+    language: str | None = None
 
 class ClipRead(BaseModel):
     id: int
@@ -28,28 +20,56 @@ class ClipRead(BaseModel):
     start: float
     end: float
     duration: float
-    title: Optional[str] = None
-    text: Optional[str] = None
-    score: Optional[float] = None
-    url: Optional[str] = None
-    thumbnail_url: Optional[str] = None
-    subtitle_url: Optional[str] = None
-
-    model_config = ConfigDict(from_attributes=True)
-
+    title: str | None
+    text: str | None
+    score: float | None
+    url: str | None
+    thumbnail_url: str | None
+    subtitle_url: str | None
+    model_config = {"from_attributes": True}
 
 class JobRead(BaseModel):
     id: str
-    title: Optional[str] = None
+    title: str | None
     source_type: str
-    source_url: Optional[str] = None
     status: str
     progress: int
-    error: Optional[str] = None
+    error: str | None
     params: dict
+    clips: list[ClipRead]
     created_at: datetime
-    started_at: Optional[datetime] = None
-    estimated_duration: Optional[int] = None
-    clips: list[ClipRead] = []
+    started_at: datetime | None
+    paused: bool
+    estimated_duration: int | None
+    project_id: str | None = None
+    episode_index: int | None = None
+    model_config = {"from_attributes": True}
 
-    model_config = ConfigDict(from_attributes=True)
+class ProjectIn(BaseModel):
+    title: str = Field(max_length=120)
+    prompt: str = Field("", max_length=500)
+    format: str = "serial"
+
+class ProjectOut(BaseModel):
+    id: str
+    title: str
+    format: str
+    episode_count: int
+    episodes: list[dict]
+
+class EpisodeIn(BaseModel):
+    prompt: str = Field(max_length=500)
+    script: dict | None = None
+    hd: bool = False
+
+class CartoonIn(BaseModel):
+    prompt: str = Field("", max_length=500)
+    script: dict | None = None
+    hd: bool = False
+    voice: str | None = None
+    format: str = "what_if"
+
+class CartoonScriptIn(BaseModel):
+    prompt: str = Field(max_length=500)
+    format: str = "what_if"
+    project_id: str | None = None
