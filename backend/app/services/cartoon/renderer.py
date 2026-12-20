@@ -2,6 +2,10 @@ import math, random, re, subprocess, time, wave
 import numpy as np
 from PIL import Image, ImageDraw
 from . import sprites as sp
+from . import bg as bgd
+from . import emoji as em
+from . import bg as bgd
+from . import emoji as em
 from .voice import get_voice, SR, FFMPEG
 from .schema import Script, Actor, Bubble
 
@@ -78,55 +82,21 @@ def _make_chat(vo):
 
 def enrich(scenes):
     for sc in scenes:
+        if sc.events: continue
         have = {a.sprite for a in sc.actors}
         for pat, sprite in KEYWORD_SPRITES:
-            if sprite in have:
-                continue
+            if sprite in have or len(sc.actors) >= 4: continue
             if re.search(pat, sc.vo, re.IGNORECASE):
                 a = Actor(sprite=sprite)
-                if sprite == "phone" and not a.chat:
-                    a.chat = _make_chat(sc.vo)
-                if sprite == "laptop" and not a.checks:
-                    a.checks = ["✓", "✓", "готово"]
-                sc.actors.append(a)
-                have.add(sprite)
-                if len(sc.actors) >= 4:
-                    break
-        if len(sc.actors) < 4:
-            words = re.findall(r"[а-яёА-ЯЁ]{4,}", sc.vo)
-            skip = {"ночь", "утро", "вечер", "день", "время", "человек", "парень", "девушка"}
-            seen = {a.text.lower() for a in sc.actors if a.sprite == "plate"}
-            for noun in words:
-                if noun.lower() in seen or noun.lower() in skip:
-                    continue
-                sc.actors.append(Actor(sprite="plate", text=noun.capitalize()[:24]))
-                seen.add(noun.lower())
-                if len(sc.actors) >= 4:
-                    break
-        if len(sc.actors) == 1:
-            sc.actors.append(Actor(sprite="cat"))
-
-        # === РАЗНОСИМ ПО ЯРУСАМ ===
-        guy = next((a for a in sc.actors if a.sprite == "guy"), None)
-        if guy:
-            guy.x, guy.y, guy.s = .5, SPRITE_Y["guy"], SPRITE_S["guy"]
+                if sprite == "phone" and not a.chat: a.chat = _make_chat(sc.vo)
+                if sprite == "laptop" and not a.checks: a.checks = ["✓", "✓", "готово"]
+                sc.actors.append(a); have.add(sprite)
         others = [a for a in sc.actors if a.sprite != "guy"]
-        def tier(a):
-            y = SPRITE_Y.get(a.sprite, .5)
-            return 0 if y < .35 else (2 if y > .7 else 1)
-        others.sort(key=tier)
         xs = [.22, .78, .5, .35, .65]
         for i, a in enumerate(others):
-            a.x = xs[i % len(xs)]
-            a.y = SPRITE_Y.get(a.sprite, .5)
-            a.s = SPRITE_S.get(a.sprite, 1.0)
-        cake = next((a for a in others if a.sprite in ("cake", "bowl")), None)
-        if cake and guy:
-            cake.y = .82
-            cake.x = .5
-            cake.s = 1.0
+            if a.x == .5 and a.y == .65:
+                a.x = xs[i % len(xs)]; a.y = SPRITE_Y.get(a.sprite, .5); a.s = SPRITE_S.get(a.sprite, 1.0)
     return scenes
-
 
 def _sunburst(d, T, c1, c2, W, H, shake):
     d.rectangle([0, 0, W * 2, H * 2], fill=c1)
@@ -170,14 +140,18 @@ def _subs(d, words, lines, t, T, W, H):
     if idx is None: idx = max((i for i, w in enumerate(words) if w[1] <= t), default=-1)
     if idx < 0: return
     row = [i for i, l in enumerate(lines) if l == lines[idx] and i <= idx]
-    f0 = sp.load_font(40)
-    x = (W - sp.TMP.textlength(" ".join(words[i][0] for i in row), font=f0)) / 2
+    text = " ".join(words[i][0] for i in row)
+    size = 40 * W / 540
+    while size > 20 and sp.TMP.textlength(text, font=sp.load_font(int(size))) > W - 24:
+        size -= 2
+    f0 = sp.load_font(int(size))
+    x = (W - sp.TMP.textlength(text, font=f0)) / 2
+    ybase = H - int(150 * H / 960)
     for i in row:
         p = max(0., 1 - (t - words[i][1]) / .22) if i == idx else 0
-        d.text((x, H - 150 - int(14 * p)), words[i][0], font=sp.load_font(40 * (1 + .4 * p)),
-               fill="#ffd23f" if i == idx else "white", stroke_width=6, stroke_fill="#111")
+        d.text((x, ybase - int(14 * p * H / 960)), words[i][0], font=sp.load_font(int(size * (1 + .4 * p))),
+               fill="#ffd23f" if i == idx else "white", stroke_width=max(4, int(6 * W / 540)), stroke_fill="#111")
         x += sp.TMP.textlength(words[i][0] + " ", font=f0)
-
 
 def _sfx(kind):
     n = int((.09 if kind == "pop" else .3) * SR); t = np.arange(n) / SR
@@ -197,10 +171,23 @@ def _mix(audio, tt, s):
 
 
 def _draw_actor(base, a, t, T, e, idx):
+    a = a.model_copy(update={"s": a.s * (base.width / 540.0)})
     s = e * pop(t, .1, .35)
     bob = math.sin(T * 4 + idx) * 10
+    cx = a.x * base.width; cy = a.y * base.height + bob
+    rot = math.sin(T * 3.2 + idx) * 3.0 + a.rot
     if a.sprite == "desk":
-        d = ImageDraw.Draw(base); sp.desk(d, a.x * base.width, (a.y * base.height) + bob, 360 * a.s, 60 * a.s); return
+        d = ImageDraw.Draw(base); sp.desk(d, cx, cy, 360 * a.s, 60 * a.s); return
+    if a.emoji:
+        if em.emoji_sprite(base, cx, cy, a.s, a.emoji, sc=s, rot=rot): return
+        col = ["#ff8a4d", "#7c4dff", "#3ddc84", "#ffd23f", "#ff5a5a"][hash(a.emoji) % 5]
+        d = ImageDraw.Draw(base); r = int(46 * a.s * s)
+        if r > 2:
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col, outline=sp.OL, width=4)
+            for dx in (-.35, .35):
+                d.ellipse([cx + dx * r - r * .18, cy - r * .25, cx + dx * r + r * .18, cy + r * .1], fill="white", outline=sp.OL, width=2)
+            sp.sticker(base, (a.id or a.emoji)[:10], cx, cy + r + 16, max(12, int(14 * a.s)), bg="white", fg="#111", sc=s)
+        return
     fn = {"guy": sp.guy, "cat": sp.cat, "phone": sp.phone, "laptop": sp.laptop,
           "bowl": sp.bowl, "cup": sp.cup, "plate": sp.plate, "zombie": sp.zombie,
           "building": sp.building, "moon": sp.moon, "barricade": sp.barricade,
@@ -208,25 +195,105 @@ def _draw_actor(base, a, t, T, e, idx):
           "sun": sp.sun, "star": sp.star, "flower": sp.flower, "gift": sp.gift,
           "book": sp.book, "ball": sp.ball, "cake": sp.cake, "crown": sp.crown,
           "lightning": sp.lightning, "heart": sp.heart, "clock": sp.clock,
-          "money": sp.money, "key": sp.key, "door": sp.door, "window": sp.window}.get(a.sprite)
+          "money": sp.money, "key": sp.key, "door": sp.door, "window": sp.window,
+          "rocket": sp.rocket, "robot": sp.robot, "chat": sp.chat_panel, "code": sp.code_panel,
+          "wave": sp.wave_panel, "card": sp.phonecard}.get(a.sprite)
     if not fn: return
-    rot = math.sin(T * 3.2 + idx) * 3.0
-    cy = a.y * base.height + bob
     if a.sprite == "guy":
         wave = math.sin(T * 6 + idx) * 2.2 if a.expr != "shock" else 0.
-        fn(base, a.x * base.width, cy, a.s, expr=a.expr, blink=(T % 2.8) < .1,
-           sc=s, rot=rot, pal=a.pal, wave=wave)
+        fn(base, cx, cy, a.s, expr=a.expr, blink=(T % 2.8) < .1, sc=s, rot=rot, pal=a.pal, wave=wave)
     elif a.sprite == "cat":
-        fn(base, a.x * base.width, cy, a.s, tie=a.tie, wag=math.sin(T * 6) * 12,
-           blink=(T % 2.8) < .1, sc=s, rot=rot, pal=a.pal)
+        fn(base, cx, cy, a.s, tie=a.tie, wag=math.sin(T * 6) * 12, blink=(T % 2.8) < .1, sc=s, rot=rot, pal=a.pal)
     elif a.sprite in ("phone", "laptop", "cup"):
         data = [{"who": b.who, "text": b.text} for b in a.chat] if a.sprite == "phone" else a.checks
-        fn(base, a.x * base.width, cy, a.s, t, data, sc=s, rot=0)
+        fn(base, cx, cy, a.s, t, data, sc=s, rot=0)
+    elif a.sprite in ("chat", "code", "wave"):
+        fn(base, cx, cy, a.s, t, sc=s, rot=rot)
+    elif a.sprite == "cake":
+        fn(base, cx, cy, a.s, sc=s, rot=rot, state=a.state)
     elif a.sprite == "plate":
-        fn(base, a.x * base.width, cy, a.s, a.text, sc=s, rot=0)
+        fn(base, cx, cy, a.s, a.text, sc=s, rot=0)
     else:
-        fn(base, a.x * base.width, cy, a.s, sc=s, rot=rot)
+        fn(base, cx, cy, a.s, sc=s, rot=rot)
 
+def _story_fx(scene, t, dur):
+    ov, flash, punch, bubbles = {}, 0.0, None, []
+    actors = {a.id or a.sprite or a.emoji: a for a in scene.actors}
+    def O(k): return ov.setdefault(k, {})
+    for e in scene.events:
+        t0 = float(e.get("at", .5)) * dur
+        typ = e.get("type"); tgt = e.get("target") or ""; item = e.get("item")
+        if typ == "strike":
+            src = e.get("from", "lightning"); p = c01((t - t0) / .3)
+            if src in actors and tgt in actors:
+                if p < 1:
+                    O(src)["dy"] = ((actors[tgt].y - .12 * actors[tgt].s) - .05 - actors[src].y) * p
+                    O(src)["dx"] = (actors[tgt].x - actors[src].x) * p
+                else: O(src)["hide"] = True
+            if p >= 1:
+                flash = max(flash, 1 - c01((t - t0 - .3) / .25)); punch = t0 + .3
+        elif typ == "open_eyes":
+            if t >= t0: O(tgt).setdefault("state", {})["eyes"] = "open"
+        elif typ == "stand":
+            p = out_back(c01((t - t0) / .5)); o = O(tgt)
+            o["sy"] = 1 + .25 * p; o["dy"] = -.04 * p
+            o.setdefault("state", {})["standing"] = t >= t0
+        elif typ == "wear":
+            p = c01((t - t0) / .45)
+            if item in actors and tgt in actors:
+                o = O(item); o.pop("hide", None)
+                o["dy"] = (actors[tgt].y - .09 * actors[tgt].s - actors[item].y) * out_back(p)
+                o["dx"] = (actors[tgt].x - actors[item].x) * out_back(p)
+                if p >= 1: o["attach"] = tgt
+        elif typ == "move":
+            p = out_back(c01((t - t0) / .6)); to = e.get("pos") or [None, None]; o = O(tgt)
+            if tgt in actors:
+                if to[0] is not None: o["dx"] = (float(to[0]) - actors[tgt].x) * p
+                if to[1] is not None: o["dy"] = (float(to[1]) - actors[tgt].y) * p
+        elif typ == "jump":
+            p = c01((t - t0) / .6)
+            if 0 < p < 1 and tgt in actors: O(tgt)["dy"] = -.22 * math.sin(math.pi * p)
+        elif typ == "fall":
+            p = c01((t - t0) / .5)
+            if tgt in actors: O(tgt)["dy"] = -.45 * (1 - p * p)
+        elif typ == "spin":
+            if tgt in actors: O(tgt)["rot"] = 360 * c01((t - t0) / .7)
+        elif typ == "grow":
+            if tgt in actors: O(tgt)["sy"] = 1 + out_back(c01((t - t0) / .5))
+        elif typ == "shrink":
+            if tgt in actors: O(tgt)["sy"] = max(.05, 1 - c01((t - t0) / .5))
+        elif typ == "appear":
+            if tgt in actors: O(tgt)["sy"] = max(.02, out_back(c01((t - t0) / .4)))
+        elif typ == "vanish":
+            p = c01((t - t0) / .4); o = O(tgt)
+            o["sy"] = max(.02, 1 - p)
+            if p >= 1: o["hide"] = True
+        elif typ == "give":
+            p = out_back(c01((t - t0) / .5))
+            if item in actors and tgt in actors:
+                o = O(item)
+                o["dx"] = (actors[tgt].x + .12 - actors[item].x) * p
+                o["dy"] = (actors[tgt].y - .05 - actors[item].y) * p
+                if p >= 1: o["hold"] = tgt
+        elif typ == "talk":
+            if t0 <= t < t0 + 1.6 and tgt in actors:
+                o = O(tgt)
+                bubbles.append((actors[tgt].x + o.get("dx", 0), max(.10, actors[tgt].y - .30), str(e.get("text", ""))[:40]))
+    for a in scene.actors:
+        key = a.id or a.sprite or a.emoji; o = O(key)
+        host_key = o.get("attach") or o.get("hold") or a.on or a.hold
+        if host_key and host_key in actors:
+            h = actors[host_key]; ho = ov.get(host_key, {})
+            hx = h.x + ho.get("dx", 0); hy = h.y + ho.get("dy", 0); hs = h.s * ho.get("sy", 1.)
+            if o.get("attach") or a.on:
+                o["dx"] = hx - a.x; o["dy"] = hy - .12 * hs - a.y
+            else:
+                o["dx"] = hx + .16 * hs - a.x; o["dy"] = hy - .04 * hs - a.y
+        if a.state.get("hidden") and "hide" not in o: o["hide"] = True
+        if a.state.get("worn") and not o.get("attach"):
+            host = next((x for x in scene.actors if x.state.get("crowned")), None)
+            if host: o["attach"] = host.id or host.sprite
+    return ov, flash, punch, bubbles
 
 def render_cartoon(script, workdir, progress=None, should_pause=None, size=(540, 960), fps=30, voice=None):
     W, H = size
@@ -235,13 +302,16 @@ def render_cartoon(script, workdir, progress=None, should_pause=None, size=(540,
     pcm_all, plan, total, events = b"", [], 0., []
     for n, scene in enumerate(sc.scenes):
         if should_pause and should_pause(): raise RuntimeError("paused")
-        words, pcm = get_voice(scene.vo, n)
+        words, pcm = get_voice(scene.vo, n, voice=voice)
         dur = len(pcm) / 2 / SR + .22
         pcm_all += pcm + b"\x00\x00" * int(.22 * SR)
         plan.append((scene, words, [i // 3 for i in range(len(words))], dur, total))
         events.append((total + .05, "whoosh"))
         events += [(total + .1 + i * .15, "pop") for i in range(min(len(scene.actors), 4))]
         events += [(total + .05 + i * .25, "pop") for i in range(min(len(scene.stickers), 2))]
+        for e in scene.events:
+            if e.get("type") == "strike":
+                events.append((total + float(e.get("at", .5)) * dur + .3, "ching"))
         if scene.punch is not None:
             punch = min(scene.punch, max(.3, dur - .35))
             events.append((total + punch, "ching"))
@@ -249,14 +319,22 @@ def render_cartoon(script, workdir, progress=None, should_pause=None, size=(540,
         total += dur
     audio = np.frombuffer(pcm_all, np.int16).astype(np.float32) / 32768
     for tt, k in events:
-        if tt >= total:
-            continue
+        if tt >= total: continue
         if k == "whoosh":
             n = int(.25 * SR); t = np.arange(n) / SR
-            s = (np.random.randn(n) * np.exp(-t * 14) * .3).astype(np.float32)
+            s = (np.random.randn(n) * np.exp(-t * 14) * .16).astype(np.float32)
         else:
             s = _sfx(k)
         _mix(audio, tt, s)
+    from .music import bed
+    b = bed(total)
+    if len(b) < len(audio): b = np.pad(b, (0, len(audio) - len(b)))
+    else: b = b[:len(audio)]
+    fade = np.ones(len(audio), np.float32)
+    fi, fo = int(1.2 * SR), int(.8 * SR)
+    fade[:fi] = np.linspace(0, 1, fi)
+    if len(audio) > fo: fade[-fo:] = np.linspace(1, 0, fo)
+    audio = np.clip(audio * np.clip(1 - .5 * (fade < 1) * (1 - fade), .5, 1) + b * .35 * fade, -1, 1)
     wav = workdir / "voice.wav"
     with wave.open(str(wav), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
@@ -278,28 +356,52 @@ def render_cartoon(script, workdir, progress=None, should_pause=None, size=(540,
                 if frames_done % 60 == 0 and should_pause and should_pause():
                     raise RuntimeError("paused")
                 frames_done += 1
-
                 t = fr / fps; T = start + t
-                sp.SHAKE = _shake(t, min(scene.punch, max(.3, dur - .35)) if scene.punch is not None else None)
+                ovs, ev_flash, ev_punch, ev_bubbles = _story_fx(scene, t, dur)
+                punch_t = min(scene.punch, max(.3, dur - .35)) if scene.punch is not None else None
+                if ev_punch is not None: punch_t = ev_punch
+                sp.SHAKE = _shake(t, punch_t)
                 bg = Image.new("RGBA", (W * 2, H * 2))
-                _sunburst(ImageDraw.Draw(bg), T, *scene.bg, W, H, sp.SHAKE)
-                base = bg.resize((W, H), Image.LANCZOS)
+                if scene.scene_bg != "none":
+                    bgd.draw_scene(ImageDraw.Draw(bg), scene.scene_bg, W * 2, H * 2, T)
+                else:
+                    _sunburst(ImageDraw.Draw(bg), T, *scene.bg, W, H, sp.SHAKE)
+                base = bg.resize((int(W * 1.08), int(H * 1.08)), Image.LANCZOS)
+                zx = int((base.width - W) / 2 + math.sin(T * .4) * 12)
+                zy = int((base.height - H) / 2 + math.cos(T * .3) * 10)
+                base = base.crop((zx, zy, zx + W, zy + H))
                 ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                 _particles(ov, scene.particles, t, T, W, H)
                 base.alpha_composite(ov)
                 d = ImageDraw.Draw(base)
-                d.rectangle([30, 78, W - 30, 86], fill="#000000")
-                d.rectangle([30, 78, 30 + (W - 60) * T / total, 86], fill="white")
-                sp.sticker(base, (sc.series_label or sc.title).upper()[:28], W / 2, 120, 22, bg="#222", fg="white")
-                for i, a in enumerate(scene.actors):
-                    _draw_actor(base, a, t, T, 1 + .18 * (1 - out_back(t / .35)), i)
+                d.rectangle([30 * W / 540, 78 * H / 960, W - 30 * W / 540, 86 * H / 960], fill="#000000")
+                d.rectangle([30 * W / 540, 78 * H / 960, 30 * W / 540 + (W - 60 * W / 540) * T / total, 86 * H / 960], fill="white")
+                sp.sticker_rich(base, (sc.series_label or sc.title).upper()[:28], W / 2, 120 * H / 960, max(16, int(24 * W / 540)))
+                for i, a in enumerate(sorted(scene.actors, key=lambda aa: aa.y)):
+                    o = ovs.get(a.id or a.sprite or a.emoji, {})
+                    if o.get("hide"): continue
+                    dx, dy, sy = o.get("dx", 0.), o.get("dy", 0.), o.get("sy", 1.)
+                    rt = o.get("rot", 0.)
+                    if o.get("attach"):
+                        h = next((h for h in scene.actors if (h.id or h.sprite) == o["attach"]), None)
+                        ho = ovs.get(o["attach"], {})
+                        if h: dy = (h.y + ho.get("dy", 0.)) - .10 * h.s * ho.get("sy", 1.) - a.y
+                    aa = a
+                    if dx or dy or sy != 1. or rt or o.get("state"):
+                        aa = a.model_copy(update={"x": a.x + dx, "y": a.y + dy, "s": a.s * sy,
+                                                  "rot": a.rot + rt,
+                                                  "state": {**a.state, **o.get("state", {})}})
+                    _draw_actor(base, aa, t, T, 1 + .18 * (1 - out_back(t / .35)), i)
+                for bx, by, btxt in ev_bubbles:
+                    sp.sticker(base, btxt, bx * W, by * H, max(12, int(16 * W / 540)), bg="white", fg="#111", maxw=W - 24)
                 for i, st in enumerate(scene.stickers):
-                    sy = st.y * H / 960.0 + i * 110 * (H / 960.0)
-                    sp.sticker(base, st.text, st.x * W, min(sy, H - 220), int(st.size), st.bg, st.fg,
+                    sy = ((200 + i * 95) if st.y < 480 else (760 - i * 95)) * H / 960.0
+                    sp.sticker(base, st.text, st.x * W, min(sy, H - 220 * H / 960), max(14, int(st.size * W / 540)), st.bg, st.fg, maxw=W - 24,
                                sc=pop(t, .05 + i * .2) * (1 + .05 * math.sin(T * 6)),
                                rot=math.sin(T * 3.0) * 4.0 * (1 if i % 2 else -1))
                 _subs(d, words, lines, t, T, W, H)
                 if t < .12: base.alpha_composite(Image.new("RGBA", (W, H), (255, 255, 255, int(200 * (1 - t / .12)))))
+                if ev_flash > 0: base.alpha_composite(Image.new("RGBA", (W, H), (255, 255, 255, int(220 * ev_flash))))
                 try:
                     proc.stdin.write(base.convert("RGB").tobytes())
                 except (BrokenPipeError, OSError) as e:
@@ -319,4 +421,4 @@ def render_cartoon(script, workdir, progress=None, should_pause=None, size=(540,
     thumb = workdir / "thumb.png"
     subprocess.run([FFMPEG, "-y", "-v", "error", "-i", str(out), "-frames:v", "1", str(thumb)],
                    check=False, timeout=30)
-    return out, thumb, total    
+    return out, thumb, total

@@ -240,12 +240,13 @@ def rerender_clips(job_id, subtitles=True, aspect=None):
         job.progress = 100
         db.commit()
 
-    except Exception:
+    except Exception as exc:
         logger.exception("Rerender failed for %s", job_id)
         db.rollback()
         job = db.get(Job, job_id)
         if job:
-            job.status = "done"
+            job.status = "error"
+            job.error = f"{type(exc).__name__}: {exc}"[:500]
             db.commit()
     finally:
         db.close()
@@ -289,7 +290,8 @@ def process_cartoon(self, job_id):
 
         if not params.get("script"):
             set_status(db, job, "scripting", 5)
-            params["script"] = cartoon_llm.generate(
+            gen = cartoon_llm.generate_story if params.get("format") == "story" else cartoon_llm.generate
+            params["script"] = gen(
                 params["prompt"],
                 format=params.get("format", "what_if"),
                 bible=params.get("bible"),

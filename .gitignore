@@ -16,4 +16,9 @@ node_modules/
 dist/
 build/
 *.log
-cookies.txt
+cookies.txt.idea/
+*.zip
+fix_clipfactory.py
+fix_*.py
+grow_*.py
+master_*.py

@@ -122,7 +122,7 @@ def transcribe_video(video_path, workdir, language=None, word_timestamps=False):
             all_segments.extend(segs)
 
             if segs:
-                offset = segs[-1]["end"]
+                offset = (i + 1) * chunk_duration
 
             Path(chunk_path).unlink(missing_ok=True)
 

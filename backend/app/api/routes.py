@@ -192,6 +192,7 @@ def pause_job(job_id: str, db: Session = Depends(get_db)):
     db.commit()
     return {"ok": True, "message": "Задача приостановлена"}
 
+
 @router.post("/jobs/{job_id}/resume")
 def resume_job(job_id: str, db: Session = Depends(get_db)):
     job = db.get(Job, job_id)
@@ -199,15 +200,17 @@ def resume_job(job_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Job not found")
     if job.status != "paused":
         raise HTTPException(status_code=400, detail="Можно возобновить только приостановленную задачу")
-
     job.paused = False
     job.status = "queued"
     job.progress = 0
     job.error = None
     db.commit()
-
-    process_job.delay(job.id)
+    if job.source_type == "prompt":
+        process_cartoon.delay(job.id)
+    else:
+        process_job.delay(job.id)
     return {"ok": True, "message": "Задача возобновлена"}
+
 
 @router.post("/jobs/{job_id}/retry")
 def retry_job(job_id: str, db: Session = Depends(get_db)):
@@ -254,7 +257,8 @@ def cancel_job(job_id: str, db: Session = Depends(get_db)):
 @router.post("/cartoon/script")
 def cartoon_script(p: CartoonScriptIn, db: Session = Depends(get_db)):
     proj = db.get(CartoonProject, p.project_id) if p.project_id else None
-    sc = cartoon_llm.generate(p.prompt, p.format,
+    gen = cartoon_llm.generate_story if p.format == "story" else cartoon_llm.generate
+    sc = gen(p.prompt, p.format,
                               bible=proj.bible if proj else None,
                               history=proj.history if proj else None).model_dump()
     return {"script": sc}

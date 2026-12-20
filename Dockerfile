@@ -6,7 +6,10 @@ ENV PIP_NO_CACHE_DIR=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    espeak-ng \
+    espeak-ng \
     fonts-dejavu-core \
+    fonts-noto-color-emoji \
     libglib2.0-0 \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*

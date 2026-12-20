@@ -65,6 +65,18 @@ class Actor(BaseModel):
     checks: list[str] = []
     text: str = ""
     pal: dict = {}
+    state: dict = {}
+    emoji: str = ""
+    on: str = ""
+    hold: str = ""
+    rot: float = 0.
+    id: str = ""
+    state: dict = {}
+    emoji: str = ""
+    on: str = ""
+    hold: str = ""
+    rot: float = 0.
+    id: str = ""
 
     @field_validator("sprite", mode="before")
     @classmethod
@@ -125,6 +137,24 @@ class Actor(BaseModel):
     def _ti(cls, v):
         return bool(v)
 
+    @field_validator("state", mode="before")
+    @classmethod
+    def _st(cls, v):
+        return v if isinstance(v, dict) else {}
+
+    @field_validator("emoji", "on", "hold", "id", mode="before")
+    @classmethod
+    def _s4(cls, v):
+        return _s(v, "", 16)
+
+    @field_validator("rot", mode="before")
+    @classmethod
+    def _rt(cls, v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.
+
 
 class Sticker(BaseModel):
     text: str = ""
@@ -137,7 +167,7 @@ class Sticker(BaseModel):
     @field_validator("text", mode="before")
     @classmethod
     def _text(cls, v):
-        return _s(v, "!", 40).upper()
+        return _s(v, "!", 18).upper()
 
     @field_validator("x", mode="before")
     @classmethod
@@ -186,6 +216,11 @@ class Scene(BaseModel):
     stickers: list[Sticker] = []
     actors: list[Actor] = []
     punch: float | None = None
+    events: list[dict] = []
+    scene_bg: str = "none"
+    badge: str = ""
+    events: list[dict] = []
+    scene_bg: str = "none"
 
     @field_validator("bg", mode="before")
     @classmethod
@@ -209,7 +244,7 @@ class Scene(BaseModel):
     @field_validator("stickers", mode="before")
     @classmethod
     def _stk(cls, v):
-        return v if isinstance(v, list) else []
+        return (v if isinstance(v, list) else [])[:2]
 
     @field_validator("actors", mode="before")
     @classmethod
@@ -228,6 +263,22 @@ class Scene(BaseModel):
         except (TypeError, ValueError):
             return None
 
+    @field_validator("badge", mode="before")
+    @classmethod
+    def _bd(cls, v):
+        return _s(v, "", 24)
+
+    @field_validator("events", mode="before")
+    @classmethod
+    def _ev(cls, v):
+        return [e for e in v if isinstance(e, dict)] if isinstance(v, list) else []
+
+    @field_validator("scene_bg", mode="before")
+    @classmethod
+    def _sbg(cls, v):
+        v = _s(v, "none")
+        return v if v in ("none", "kitchen", "street", "night", "space", "forest", "sea", "office") else "none"
+
 
 class Script(BaseModel):
     title: str = "ЧТО ЕСЛИ?"
@@ -235,7 +286,7 @@ class Script(BaseModel):
     episode: int | None = None
     series_label: str | None = None
     summary: str = ""
-    scenes: conlist(Scene, min_length=4, max_length=8)
+    scenes: conlist(Scene, min_length=1, max_length=8)
 
     @field_validator("title", mode="before")
     @classmethod
@@ -296,4 +347,12 @@ clock     — часы;                                  x .75, y .25, s 1
 money     — деньги;                                x .5, y .7, s 1
 key       — ключ;                                  x .5, y .65, s 1
 door      — дверь;                                 x .5, y .65, s 1
-window    — окно;                                  x .3-.7, y .5, s 1"""
+window    — окно;                                  x .3-.7, y .5, s 1
+rocket    — ракета;                               x .5, y .5, s 1
+robot     — робот;                                x .5, y .6, s 1
+robot     — робот;                                x .5, y .6, s 1
+robot     — робот;                                x .5, y .6, s 1
+chat      — панель Claude-чата;                   x .5, y .45, s 1
+code      — код-блок;                             x .5, y .4, s 1
+wave      — панель озвучки с waveform;            x .5, y .45, s 1
+card      — телефонная карточка-превью;           x .3/.7, y .45, s 1"""
