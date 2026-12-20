@@ -8,6 +8,7 @@ from . import bg as bgd
 from . import emoji as em
 from .voice import get_voice, SR, FFMPEG
 from .schema import Script, Actor, Bubble
+from ...config import settings
 
 
 def c01(x): return max(0., min(1., x))
@@ -299,6 +300,10 @@ def render_cartoon(script, workdir, progress=None, should_pause=None, size=(540,
     W, H = size
     sc = Script.model_validate(script)
     sc.scenes = enrich(sc.scenes)
+    if getattr(settings, "cartoon_engine", "pillow") == "remotion":
+        from .remotion import build_spec, render as remotion_render
+        spec = build_spec(workdir.name, sc)
+        return remotion_render(workdir.name, spec)
     pcm_all, plan, total, events = b"", [], 0., []
     for n, scene in enumerate(sc.scenes):
         if should_pause and should_pause(): raise RuntimeError("paused")

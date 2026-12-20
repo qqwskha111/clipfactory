@@ -65,6 +65,16 @@
         condition: service_healthy
     volumes:
       - storage:/app/storage
+  renderer:
+    build:
+      context: ./renderer
+      network: host
+    ports:
+      - "3001:3001"
+    environment:
+      CHROME: /usr/bin/chromium
+    volumes:
+      - storage:/app/public
 
 volumes:
   pgdata:
