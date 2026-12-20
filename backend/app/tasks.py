@@ -1,5 +1,8 @@
 import json
 import logging
+import subprocess
+import sys as _sys
+_sys.setrecursionlimit(10000)
 import traceback
 from datetime import datetime
 from pathlib import Path
@@ -262,32 +265,23 @@ def process_cartoon(self, job_id):
         job = db.get(Job, job_id)
         if not job:
             return
-
-        # Если задача не мультик — выходим, пусть её обрабатывает process_job
         if job.source_type != "prompt":
             job.status = "error"
             job.error = "process_cartoon вызван для задачи без промта"
             db.commit()
             return
-
         params = job.params or {}
         workdir = job_dir(job_id)
-
-        # Очистка старых артефактов рендера при повторе
         for stale in ("cartoon.mp4", "thumb.png", "voice.wav"):
             p = workdir / stale
             if p.exists():
-                try:
-                    p.unlink()
-                except OSError:
-                    pass
-
+                try: p.unlink()
+                except OSError: pass
         if params.get("script"):
             try:
                 Script.model_validate(params["script"])
             except Exception:
                 params["script"] = None
-
         if not params.get("script"):
             set_status(db, job, "scripting", 5)
             gen = cartoon_llm.generate_story if params.get("format") == "story" else cartoon_llm.generate
@@ -300,54 +294,36 @@ def process_cartoon(self, job_id):
             ).model_dump()
             job.params = params
             db.commit()
-
         set_status(db, job, "rendering", 15)
         job.started_at = datetime.utcnow()
         db.commit()
-
-        out, thumb, dur = render_cartoon(
-            params["script"],
-            workdir,
-            progress=lambda p: set_status(db, job, "rendering", 15 + int(p * 80)),
-            should_pause=lambda: should_pause(job_id),
-            size=(1080, 1920) if params.get("hd") else (540, 960),
-            voice=params.get("voice"),
-        )
-
-        # Удаляем старые клипы задачи перед добавлением нового
+        engine = getattr(settings, "cartoon_engine", "pillow")
+        if engine == "remotion":
+            from .services.cartoon.remotion import build_spec, render as remotion_render
+            spec = build_spec(job_id, Script.model_validate(params["script"]))
+            out, thumb, dur = remotion_render(job_id, spec)
+        else:
+            out, thumb, dur = render_cartoon(
+                params["script"],
+                workdir,
+                progress=lambda p: set_status(db, job, "rendering", 15 + int(p * 80)),
+                should_pause=lambda: should_pause(job_id),
+                size=(1080, 1920) if params.get("hd") else (540, 960),
+                voice=params.get("voice"),
+            )
         db.query(Clip).filter(Clip.job_id == job.id).delete()
         db.commit()
-
-        db.add(
-            Clip(
-                job_id=job.id,
-                index=0,
-                start=0,
-                end=dur,
-                duration=dur,
-                title=job.title,
-                file_path=relpath(out),
-                thumbnail_path=relpath(thumb),
-            )
-        )
+        db.add(Clip(job_id=job.id, index=0, start=0, end=dur, duration=dur,
+                    title=job.title, file_path=relpath(out), thumbnail_path=relpath(thumb)))
         set_status(db, job, "done", 100)
-
         if job.project_id:
             proj = db.get(CartoonProject, job.project_id)
             if proj:
-                hist = list(proj.history or [])
-                # При повторе не дублируем запись в истории
-                hist = [h for h in hist if h.get("episode") != job.episode_index]
-                hist.append(
-                    {
-                        "episode": job.episode_index,
-                        "title": job.title,
-                        "summary": (params["script"].get("summary") or "")[:240],
-                    }
-                )
+                hist = [h for h in list(proj.history or []) if h.get("episode") != job.episode_index]
+                hist.append({"episode": job.episode_index, "title": job.title,
+                             "summary": (params["script"].get("summary") or "")[:240]})
                 proj.history = hist
                 db.commit()
-
     except Exception as exc:
         db.rollback()
         logger.exception("Cartoon %s failed", job_id)

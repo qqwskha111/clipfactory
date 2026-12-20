@@ -1,0 +1,5 @@
+{"id":"test1","scenes":[
+ {"kind":"scene","vo":"КРЫША ЧАЭС. У ТЕБЯ 90 СЕКУНД.","duration":4,"bg":{"kind":"town","colors":["#0b0d24","#1b2340"]},"hero":{"pose":"shock","hoodie":"#5b8a72","x":0.5,"y":0.62},"props":[{"type":"chimney","x":0.5,"y":0.3,"s":1.6}],"ui":{"timer":90,"pulse":112,"threshold":90},"stickers":["ПРАВИЛО №1 НЕ ОСТАНАВЛИВАЙСЯ"]},
+ {"kind":"scene","vo":"ДО ОХОТНИЦЫ 3.8 КМ. ОНИ УЖЕ ИЩУТ ТЕБЯ.","duration":4,"bg":{"kind":"thermal","colors":["#120b26","#120b26"]},"ui":{"radar":3.8,"pulse":96},"props":[{"type":"phone","x":0.5,"y":0.5,"s":1.4}]},
+ {"kind":"scene","vo":"ЧТО ВЫБЕРЕШЬ?","duration":4,"bg":{"kind":"room","colors":["#0a0c12","#0a0c12"]},"ui":{"choice":{"a":"ПОЙТИ ВТОРОЙ РАЗ","b":"ОТКАЗАТЬСЯ"}},"hero":{"pose":"idle","hoodie":"#d8a13a","x":0.5,"y":0.75}}
+]}
